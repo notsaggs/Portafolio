@@ -13,8 +13,3 @@ npm run dev
 
 Open http://localhost:5188. `npm run build` updates `site.js`.
 
-## Credits
-
-- Font: [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL).
-- Sackboy belongs to Sony Interactive Entertainment and is used only for illustration. It will be removed on request.
-- LittleBigPlanet belongs to Sony Interactive Entertainment, The Sims to Electronic Arts and Minecraft to Mojang. This site is not affiliated with any of them.
