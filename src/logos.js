@@ -30,22 +30,23 @@ const shape = ({ out, holes = [] }) => {
 const cut = (shapes, depth, bevel) => toCreasedNormals(new THREE.ExtrudeGeometry(shapes, { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2 }).translate(0, 0, -depth / 2 + bevel), 0.7);
 
 function stand() {
-  const g = new THREE.Group(), letters = [];
+  const g = new THREE.Group(), letters = [], bases = [];
   const piece = (x, y = 0) => {
     const l = group(g, x, y, 0);
     l.userData = { tilt: 0, speed: 0, order: letters.length };
     letters.push(l);
     return l;
   };
-  function update(near, dt, late = 0) {
+  function update(near, dt, grow) {
+    for (const b of bases) b.scale.setScalar(grow ? Math.max(0.001, pop(clamp((near - 0.34) / 0.3, 0, 1))) : 1);
     for (const l of letters) {
-      const u = l.userData, up = clamp((near - 0.08 - late - (u.order / letters.length) * (0.4 - late * 0.6)) / 0.4, 0, 1);
+      const u = l.userData, up = clamp((near - (grow ? 0.38 : 0.08) - (u.order / letters.length) * (grow ? 0.22 : 0.4)) / 0.4, 0, 1);
       u.speed += (-u.tilt * 110 - u.speed * 5) * dt; u.tilt += u.speed * dt;
-      l.rotation.x = lerp(-1.6, 0, pop(up)) + u.tilt;
-      l.visible = up > 0;
+      l.rotation.x = (grow ? 0 : lerp(-1.57, 0, pop(up))) + u.tilt;
+      l.scale.setScalar(grow ? Math.max(0.001, pop(up)) : 1);
     }
   }
-  return { g, letters, piece, update };
+  return { g, letters, bases, piece, update };
 }
 
 export function bugoblinLogo(wide) {
@@ -60,6 +61,7 @@ export function bugoblinLogo(wide) {
     const v = voxels(Array(2).fill("p".repeat(b - a)), { p: "#f6a6c1" }, S, 6);
     v.position.x = ((a + b) / 2) * S;
     o.g.add(v);
+    o.bases.push(v);
   }
   return o;
 }

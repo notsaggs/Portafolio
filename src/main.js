@@ -4,6 +4,8 @@ import { mesh, clamp, lerp, damp, smooth } from "./kit.js";
 import { createCat } from "./cat.js";
 import { createDesk, createCity, createProps } from "./props.js";
 import { createShade } from "./shade.js";
+import { createScrollbar } from "./scrollbar.js";
+import { createTravel } from "./travel.js";
 import { bugoblinLogo, castawayLogo, littlebigLogo, unlockedLogo, stealthLogo, chauLogo } from "./logos.js";
 import { createName, createBugoblin, createCastaway, createLittleBig, createUnlocked, createStealth, createEnd } from "./stations.js";
 
@@ -93,6 +95,8 @@ function start() {
   const shade = Math.min(screen.width, screen.height) > 600 ? createShade(renderer, scene, camera) : null;
 
   let W = 0, H = 0, narrow = false, anchors = [];
+  const bar = createScrollbar(() => travel.stop());
+  let inked = -1;
   function measure() {
     const w = innerWidth, h = canvas.clientHeight || innerHeight;
     if (w !== W || h !== H) {
@@ -105,6 +109,7 @@ function start() {
       shade?.resize();
     }
     const top = scrollY, max = root.scrollHeight - innerHeight;
+    bar.measure();
     anchors = sections.map((el) => clamp(el.getBoundingClientRect().top + top, 0, max));
   }
   const where = () => {
@@ -120,6 +125,11 @@ function start() {
     if (k && Math.abs(where() - k) > 0.15) scrollTo({ top: anchors[k], behavior: calm.matches ? "instant" : "smooth" });
   });
 
+  const travel = createTravel({
+    last: STOPS.length - 1, where, calm, held: bar.held,
+    scrollToStop(at) { const i = Math.min(Math.floor(at), anchors.length - 2); scrollTo({ top: lerp(anchors[i], anchors[i + 1], at - i), behavior: "instant" }); }
+  });
+
   const pointer = new THREE.Vector2(0, 0), ease = new THREE.Vector2();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let hovered = null;
@@ -128,7 +138,7 @@ function start() {
     if (e.pointerType !== "mouse") return;
     ray.setFromCamera(pointer, camera);
     const overCat = !e.target.closest?.("a, .copy") && ray.intersectObject(cat.root, true).length > 0;
-    const letter = overCat ? null : ray.intersectObjects(touchable.filter((l) => l.parent.visible))[0]?.object.parent;
+    const letter = overCat ? null : ray.intersectObjects(touchable)[0]?.object.parent;
     if (letter && letter !== hovered) letter.userData.speed -= 1.7;
     hovered = letter;
     document.body.style.cursor = overCat || letter ? "pointer" : "";
@@ -138,8 +148,10 @@ function start() {
     ndc.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     ray.setFromCamera(ndc, camera);
     if (ray.intersectObject(cat.root, true).length) { cat.pet(); return; }
-    const hit = ray.intersectObjects(touchable.filter((l) => l.parent.visible))[0]?.object.parent;
-    if (hit) hit.userData.speed -= 4.2;
+    const hit = ray.intersectObjects(touchable)[0]?.object.parent;
+    if (hit) { hit.userData.speed -= 4.2; return; }
+    const key = s > 5.6 && ray.intersectObject(end.keys.keys)[0];
+    if (key) end.keys.tap(key.face);
   });
 
   const rest = (i, out) => {
@@ -153,7 +165,7 @@ function start() {
     const pads = name.pads, last = pads[pads.length - 1], land = FROM + 5, lx = x - HERO;
     if (lx > last.to) {
       const k = clamp((x - HERO - last.to) / (land - HERO - last.to), 0, 1);
-      spot.set(x, last.y * (1 - k) + 4 * k * (1 - k) * 5, 0.1 + k * 2.5);
+      spot.set(x, last.y * (1 - k) + 4 * k * (1 - k) * 3.2, 0.1 + k * 2.5);
       return k > 0 && k < 1;
     }
     let p = pads[0];
@@ -177,7 +189,7 @@ function start() {
     }
     const e = smooth(f, 0.24, 0.74), x = lerp(a.x, b.x, e), lane = Math.sin(e * Math.PI) * 0.9;
     const last = i === STOPS.length - 2, climb = last ? smooth(e, 0.8, 0.86) : 0;
-    spot.set(x, climb * b.y + Math.sin(climb * Math.PI) * 0.7, lerp(a.z, b.z, last ? smooth(e, 0.6, 0.95) : e) + lane);
+    spot.set(x, climb * (b.y - 0.14) + Math.sin(climb * Math.PI) * 0.7, lerp(a.z, b.z, last ? smooth(e, 0.6, 0.95) : e) + lane);
     return climb > 0 && climb < 1;
   }
 
@@ -186,6 +198,8 @@ function start() {
   let s = 0, lastX = null, shownAt = 0, time = 0, pace = 0;
   const clock = new THREE.Timer();
 
+  // objects open as they arrive and stay open until they are off screen
+  const presence = (d) => 1 - (d > 0 ? smooth(d, 0.66, 0.86) : smooth(-d, 0.2, 0.46));
   function act(dt, still) {
     const jumping = placeCat(s);
     const dx = lastX === null ? 0 : spot.x - lastX;
@@ -199,6 +213,7 @@ function start() {
     cat.update(dt, time, {
       travel: Math.min(Math.abs(dx), 0.35),
       walk: moving && !jumping ? 1 : 0,
+      air: jumping ? 1 : 0,
       sit: moving || jumping || stop === 6 ? 0 : 1,
       sleep: s > 5.86 && !moving ? 1 : 0,
       yaw: moving ? (pace > 0 ? 0 : Math.PI) : near.face ?? FACE + 0.35,
@@ -207,16 +222,16 @@ function start() {
     });
 
     stations.forEach((st, k) => {
-      const d = s - k, n = 1 - smooth(Math.abs(d), 0.2, 0.46);
-      st.g.visible = Math.abs(d) < 0.8;
-      if (!st.g.visible && k !== 2) return;
+      const d = s - k, n = presence(d);
+      if (Math.abs(d) > 1 && st.rested && k !== 2) return;
+      st.rested = n === 0;
       if (k === 0) st.update(time, dt, shownAt, still);
       else if (k === 6) st.update(n, time, dt, clamp((spot.x - (6 * GAP - 9.6)) / 5, 0, 1));
       else st.update(n, time, dt, d);
     });
-    if (s > 5.1) end.g.visible = true;
+    if (s > 5.1) end.keys.press(cat.contacts(), dt);
     props.update(s, time, spot.x);
-    titles.forEach((t, k) => { if (!t) return; const n = 1 - smooth(Math.abs(s - k), 0.2, 0.48); t.g.visible = n > 0; if (n > 0) t.update(n, Math.min(dt, 0.04), narrow ? 0.3 : 0); });
+    titles.forEach((t, k) => { if (!t) return; const d = s - k; t.update(d > 0 && !narrow ? 1 : presence(d), Math.min(dt, 0.04), narrow); });
   }
 
   function frame(now) {
@@ -225,8 +240,8 @@ function start() {
     const still = calm.matches;
     if (!still) time += dt;
     shownAt += dt;
-    const goal = where();
-    s = still || Math.abs(goal - s) < 0.0004 ? goal : damp(s, goal, 5.5, dt);
+    const trip = travel.update(dt), goal = trip ?? where();
+    s = trip !== null ? damp(s, goal, 16, dt) : still || Math.abs(goal - s) < 0.0004 ? goal : damp(s, goal, 5.5, dt);
 
     const i = Math.min(Math.floor(s), STOPS.length - 2), f = s - i;
     const A = STOPS[i], B = STOPS[i + 1];
@@ -273,6 +288,8 @@ function start() {
     dawn.uniforms.tint.value.copy(mix).lerp(tint.lerpColors(WARM, LATE, late), 0.55);
     dawn.uniforms.much.value = much;
     air.copy(mix).lerp(dawn.uniforms.tint.value, much * 0.8);
+    const here = Math.round(s);
+    if (here !== inked) { inked = here; bar.color(sections[here].style.getPropertyValue("--ink") || "#fff"); }
     city(smooth(s, 2.6, 4.4), smooth(s, 0.28, 0.8), camera, narrow ? -1 : smooth(s, 0.45, 0.9), air);
 
     heaven.position.set(camera.position.x, 0, -72);

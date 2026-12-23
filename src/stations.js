@@ -19,7 +19,7 @@ export function createName() {
     const rows = stacked ? [letters.slice(3), letters.slice(0, 3)] : [letters];
     rows.forEach((row, r) => {
       let x = -row.reduce((s, l) => s + l.userData.w + 0.22, -0.22) / 2;
-      for (const l of row) { l.userData.home.set(x + l.userData.w / 2, r * 5.22, 0); x += l.userData.w + 0.22; }
+      for (const l of row) { l.userData.wait = 0.1 + (r * 3 + row.indexOf(l)) * 0.09 + r * 0.08; l.userData.home.set(x + l.userData.w / 2, r * 5.22, 0); x += l.userData.w + 0.22; }
     });
     pads = [];
     for (const l of stacked ? letters.slice(0, 3) : letters) {
@@ -34,8 +34,8 @@ export function createName() {
     pads.sort((a, b) => a.from - b.from);
   }
   function update(time, dt, sinceStart, calm) {
-    letters.forEach((l, i) => {
-      const u = l.userData, t = calm ? 1 : clamp((sinceStart - 0.1 - i * 0.09) / 0.7, 0, 1);
+    letters.forEach((l) => {
+      const u = l.userData, t = calm ? 1 : clamp((sinceStart - u.wait) / 0.7, 0, 1);
       const fall = t < 0.62 ? 1 - (t / 0.62) ** 2 : Math.sin(((t - 0.62) / 0.38) * Math.PI) * 0.03;
       l.position.set(u.home.x, u.home.y + fall * 26, 0);
       u.speed += (-u.tilt * 110 - u.speed * 5) * dt;
@@ -116,8 +116,9 @@ export function createBugoblin() {
 export function createCastaway() {
   const g = new THREE.Group();
   const video = document.createElement("video");
-  Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "none", src: "media/castaway.mp4" });
+  Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "auto", src: "media/castaway.mp4" });
   const film = new THREE.VideoTexture(video);
+  video.addEventListener("loadeddata", () => { film.needsUpdate = true; });
   film.colorSpace = THREE.SRGBColorSpace;
   const pc = monitor(g, 8, 4.5, film, { body: "#dedbe4", light: "#7f9cff" });
   pc.g.position.set(0, 0, -2.4);
@@ -298,8 +299,6 @@ export function createStealth() {
   paintSlide(1);
   const pc = monitor(g, 7.6, 4.45, slide, { light: "#b9b0ff" });
   pc.g.position.set(-1.2, 0, -1.6);
-  mesh(new THREE.SphereGeometry(0.2, 20, 14), "#15141f", 0, 2.62, 0, pc.head);
-  mesh(new THREE.SphereGeometry(0.07, 12, 10), mat("#7c6cff", 0.1, { emissive: "#7c6cff", emissiveIntensity: 2 }), 0, 2.62, 0.17, pc.head);
 
   const tablet = group(g, 4.6, 0, 1.3);
   tablet.rotation.set(-0.24, -0.32, 0);
@@ -340,12 +339,13 @@ export function createStealth() {
   });
   paintWords(0);
 
-  let frame = 0;
+  let frame = 0, grown = 1;
   function update(near, time) {
     prompter.scale.setScalar(Math.max(0.001, pop(clamp((near - 0.5) / 0.35, 0, 1))));
     prompter.position.y = 0.05 + Math.sin(time * 1.1) * 0.05;
     if (near > 0.05 && frame++ % 2 === 0) paintWords(time * 46);
-    if (near > 0.05 && near < 1) paintSlide(smooth(near, 0.3, 0.9));
+    const grow = smooth(near, 0.3, 0.9);
+    if (grow !== grown) paintSlide(grown = grow);
   }
   return { g, update, fontsReady() { paintSlide(1); paintWords(0); } };
 }
@@ -396,5 +396,5 @@ export function createEnd() {
     mug.rotation.x = tip * 3.6;
     mug.visible = tip < 1;
   }
-  return { g, update };
+  return { g, update, keys };
 }

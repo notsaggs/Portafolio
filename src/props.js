@@ -180,7 +180,6 @@ export function createProps(scene, GAP) {
 
   function update(s, time, catX) {
     leaves.forEach((l, i) => { l.rotation.z = Math.sin(time * 0.9 + i) * 0.04; });
-    row.visible = s > 0.4 && s < 2.4;
     tiles.forEach((t, i) => {
       const past = clamp((catX - row.position.x - i * 0.82 + 0.6) / 1.5, 0, 1);
       t.rotation.z = -(i === DOM - 1 ? 1.5 : 1.12) * past * past;

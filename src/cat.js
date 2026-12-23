@@ -76,14 +76,17 @@ export function createCat() {
     joint = group(joint, 0, 0.22, 0);
   }
 
-  const now = { sit: 1, sleep: 0, walk: 0, lookX: 0, lookY: 0, phase: 0, yaw: 0 };
-  let blink = 2, hop = 0;
+  const now = { sit: 1, sleep: 0, walk: 0, air: 0, rise: 0, lookX: 0, lookY: 0, phase: 0, yaw: 0 };
+  let blink = 2, hop = 0, lastY = 0;
 
   function update(dt, time, want) {
     now.sit = damp(now.sit, want.sit, 7, dt);
     now.sleep = damp(now.sleep, want.sleep, 4, dt);
     now.walk = damp(now.walk, want.walk, 9, dt);
     now.phase += want.travel * 2.5;
+    now.air = damp(now.air, want.air, 12, dt);
+    now.rise = damp(now.rise, dt > 0 ? clamp((root.position.y - lastY) / dt * 0.035, -0.5, 0.5) : 0, 10, dt);
+    lastY = root.position.y;
     now.lookX = damp(now.lookX, want.lookX, 5, dt);
     now.lookY = damp(now.lookY, want.lookY, 5, dt);
     let turn = (want.yaw - now.yaw) % (Math.PI * 2);
@@ -92,24 +95,24 @@ export function createCat() {
     now.yaw += turn * (1 - Math.exp(-8 * dt));
     root.rotation.y = now.yaw;
 
-    const { sit, sleep, walk, phase } = now;
+    const { sit, sleep, walk, phase, air } = now;
     const up = sit * (1 - sleep);
     const breath = Math.sin(time * (sleep > 0.5 ? 1.3 : 2.2)) * 0.02;
     const rear = up * 0.9;
-    hips.rotation.z = rear + Math.sin(phase * 2) * 0.03 * walk;
+    hips.rotation.z = rear + Math.sin(phase * 2) * 0.03 * walk + now.rise * air;
     hips.position.y = lerp(lerp(1.15, 0.6, up), 0.56, sleep) + Math.abs(Math.sin(phase)) * 0.08 * walk + breath * sleep;
     hips.position.x = -0.6;
     torso.scale.set(1 + breath, 1, 1 + breath);
 
     const swing = [0, Math.PI, Math.PI, 0].map((o) => Math.sin(phase + o) * 0.62 * walk);
     const lying = 1.45 * sleep;
-    frontL.rotation.z = -rear + swing[0] + lying;
-    frontR.rotation.z = -rear + swing[1] + lying;
+    frontL.rotation.z = -rear + swing[0] + lying + air * 0.95;
+    frontR.rotation.z = -rear + swing[1] + lying + air * 0.7;
     const stretch = lerp(1, 1.27, up) * lerp(1, 0.75, sleep);
     frontL.scale.y = frontR.scale.y = stretch;
     const fold = Math.max(up * 1.42, lying);
-    backL.rotation.z = swing[2] + fold;
-    backR.rotation.z = swing[3] + fold;
+    backL.rotation.z = swing[2] + fold - air * 0.75;
+    backR.rotation.z = swing[3] + fold - air * 0.95;
     backL.position.y = backR.position.y = lerp(1.0, 0.2, Math.max(up, sleep));
     backL.position.x = backR.position.x = lerp(-0.62, -0.45, Math.max(up, sleep));
     haunches.forEach((h) => { h.position.y = lerp(1.0, 0.48, Math.max(up, sleep)); });
@@ -137,5 +140,15 @@ export function createCat() {
     root.position.y += Math.sin(hop * Math.PI) * 1.1;
   }
 
-  return { root, update, pet() { if (hop === 0) hop = 1; } };
+  const paws = [frontL, frontR, backL, backR].map((l) => l.userData.paw);
+  const belly = [-0.05, 0.4, 0.8, 1.12].map((x) => [hips, x]), under = Array.from({ length: 8 }, () => [new THREE.Vector3(), 0]);
+  // what he is leaning on: the four paws, and the belly when he lies down
+  function contacts() {
+    root.updateMatrixWorld();
+    paws.forEach((p, i) => { p.getWorldPosition(under[i][0]).y -= 0.16; under[i][1] = 0.13; });
+    belly.forEach(([o, x], i) => { o.localToWorld(under[i + 4][0].set(x, 0, 0)).y -= 0.56; under[i + 4][1] = 0.36 * now.sleep; });
+    return under;
+  }
+
+  return { root, update, contacts, pet() { if (hop === 0) hop = 1; } };
 }

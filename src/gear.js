@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { group, mesh, mat, canvasTexture, screen, smooth } from "./kit.js";
+import { group, mesh, mat, canvasTexture, screen, smooth, clamp, damp } from "./kit.js";
 
 function outline(w, h, r) {
   const s = new THREE.Shape(), x = w / 2, y = h / 2;
@@ -70,7 +70,7 @@ function cap(w, d, h, taper, dish) {
 }
 
 function keyset(plan, u, { h, taper, dish, gap, sculpt, paint, font }) {
-  const W = plan.cols * u, D = plan.rows * u, pos = [], nor = [], uv = [], index = [];
+  const W = plan.cols * u, D = plan.rows * u, pos = [], nor = [], uv = [], index = [], spans = [];
   const m = new THREE.Matrix4(), v = new THREE.Vector3(), n = new THREE.Vector3(), made = new Map();
   for (const k of plan.keys) {
     if (!made.has(k.w)) made.set(k.w, cap(k.w * u - gap, u - gap, h, taper, dish));
@@ -84,6 +84,7 @@ function keyset(plan, u, { h, taper, dish, gap, sculpt, paint, font }) {
       pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z);
     }
     for (const i of g.index.array) index.push(i + base);
+    spans.push({ x: cx, z: cz, w: k.w * u, d: u, top: lift + h, from: base, to: base + p.count, down: 0 });
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -105,7 +106,9 @@ function keyset(plan, u, { h, taper, dish, gap, sculpt, paint, font }) {
       c.fillText(k.name, c.textAlign === "left" ? x + px * 0.26 : x + (k.w * px) / 2, y + px * font);
     }
   });
-  return mesh(geo, new THREE.MeshStandardMaterial({ map: sheet, roughness: 0.62 }));
+  const keys = mesh(geo, new THREE.MeshStandardMaterial({ map: sheet, roughness: 0.62 }));
+  keys.userData.spans = spans;
+  return keys;
 }
 
 export function keyboard(parent) {
@@ -134,7 +137,30 @@ export function keyboard(parent) {
   for (let i = 0; i <= turns * 10; i++) { const a = (i / 10) * Math.PI * 2; path.push(new THREE.Vector3(2.7 + (i / (turns * 10)) * 2.4, 0.24 + Math.cos(a) * 0.17, -D / 2 - 0.75 + Math.sin(a) * 0.17)); }
   path.push(new THREE.Vector3(5.6, 0.1, -D / 2 - 1.0), new THREE.Vector3(7, 0.06, -D / 2 - 2.4), new THREE.Vector3(8, 0.06, -D / 2 - 5));
   mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 520, 0.05, 7), "#e85a8c", 0, 0, 0, g);
-  return { g, light(k) { under.emissiveIntensity = k; } };
+  const spans = keys.userData.spans, travel = 0.16, spot = new THREE.Vector3(), taps = new Map();
+  // contacts: [world position of the underside, radius]
+  function press(contacts, dt) {
+    const pos = keys.geometry.attributes.position, goal = new Float32Array(spans.length);
+    for (const [at, r] of contacts) {
+      body.worldToLocal(spot.copy(at));
+      spans.forEach((k, i) => {
+        const dx = Math.max(0, Math.abs(spot.x - k.x) - k.w / 2), dz = Math.max(0, Math.abs(spot.z - k.z) - k.d / 2);
+        if (dx * dx + dz * dz < r * r) goal[i] = Math.max(goal[i], clamp(k.top + 0.05 - spot.y, 0, travel));
+      });
+    }
+    for (const [i, left] of taps) { goal[i] = travel; left > dt ? taps.set(i, left - dt) : taps.delete(i); }
+    let moved = false;
+    spans.forEach((k, i) => {
+      if (Math.abs(goal[i] - k.down) < 0.0015) return;
+      const next = damp(k.down, goal[i], goal[i] > k.down ? 38 : 16, dt);
+      for (let v = k.from; v < k.to; v++) pos.setY(v, pos.getY(v) + k.down - next);
+      k.down = next;
+      moved = true;
+    });
+    if (moved) pos.needsUpdate = true;
+  }
+  function tap(face) { taps.set(spans.findIndex((k) => face.a >= k.from && face.a < k.to), 0.12); }
+  return { g, keys, press, tap, light(k) { under.emissiveIntensity = k; } };
 }
 
 function spill(parent, w, color, z) {

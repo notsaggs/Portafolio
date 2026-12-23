@@ -46,6 +46,14 @@ h2 { font-size: clamp(2.7rem, min(5.7vw, 10.5vh), 6.4rem); font-stretch: 82%; li
 .three .lead { margin-top: 0; font-size: clamp(1.5rem, min(2.7vw, 5vh), 3.2rem); font-weight: 850; font-stretch: 88%; line-height: 1.04; letter-spacing: -0.018em; max-width: 15em; }
 .three .copy img { display: none; }
 
+.three { scrollbar-width: none; }
+.three::-webkit-scrollbar { display: none; }
+.scrollbar { display: none; }
+.three .scrollbar { display: block; position: fixed; z-index: 2; top: 10px; bottom: 10px; right: 0; width: 22px; color: #fff; touch-action: none; transition: color 0.4s; }
+.scrollbar div { position: absolute; top: 0; right: 7px; width: 6px; border-radius: 3px; background: currentColor; opacity: 0.55; transition: opacity 0.15s, width 0.15s; }
+.scrollbar:is(:hover, .held) div { width: 9px; opacity: 1; }
+@media (pointer: coarse) { .three .scrollbar { pointer-events: none; } .scrollbar div { right: 4px; width: 4px; } }
+
 @media (max-aspect-ratio: 1/1) {
   .three .first { flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 8px; }
   .three .copy { top: min(5vh, 44px); width: auto; right: var(--edge); }
