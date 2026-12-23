@@ -1,37 +1,29 @@
-import { clamp } from "./kit.js";
-
 const TIME = 0.32, SPEED = 1.15;
-const KEYS = { ArrowDown: 1, PageDown: 1, " ": 1, ArrowUp: -1, PageUp: -1, Home: -99, End: 99 };
+const DOWN = ["ArrowDown", "PageDown", " "], UP = ["ArrowUp", "PageUp"];
 
-// One gesture moves one stop. Positions are in stops, 0 to last
-export function createTravel({ last, where, scrollToStop, calm, held }) {
-  let target = null, at = 0, speed = 0, top = SPEED, arrived = 0, lastWheel = 0, idle = 0, touch = null;
+// Stops 0 to 1 play as a single jump, the rest is normal scroll
+export function createTravel({ where, scrollToStop, calm, held }) {
+  let target = null, at = 0, speed = 0, arrived = 0, lastWheel = 0, mine = false, idle = 0, touch = null;
 
   function go(k) {
-    k = clamp(k, 0, last);
     if (calm.matches) { scrollToStop(k); return; }
     if (target === null) { at = where(); speed = 0; }
-    if (Math.abs(at - k) < 0.002) { target = null; return; }
-    top = SPEED * Math.max(1, Math.abs(k - at) * 0.9);
     target = k;
   }
-  function step(dir) {
-    if (Math.abs(dir) > 1) { go(dir); return; }
-    if (target !== null && Math.abs(target - at) < 0.12) { go(target + dir); return; }
-    if (target === null) {
-      const now = where();
-      go(dir > 0 ? Math.floor(now + 0.02) + dir : Math.ceil(now - 0.02) + dir);
-    } else if (Math.sign(target - at) !== Math.sign(dir)) go(dir > 0 ? Math.ceil(at) : Math.floor(at));
-    else if (Math.abs(target - at) < 0.45) go(target + dir);
+  function jump(dir) {
+    if (target !== null) return dir > 0 ? 1 : 0;
+    const now = where();
+    if (dir > 0) return now < 0.997 ? 1 : null;
+    return now > 0.003 && now < 1.003 ? 0 : null;
   }
 
   function update(dt) {
     if (target === null) return null;
-    const w = 2 / TIME, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-    const d = clamp(at - target, -top * TIME, top * TIME), t = (speed + w * d) * dt;
+    const w = 2 / TIME, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), most = SPEED * TIME;
+    const d = Math.max(-most, Math.min(most, at - target)), t = (speed + w * d) * dt;
     speed = (speed - w * t) * e;
     at = at - d + (d + t) * e;
-    if (Math.abs(at - target) < 0.0015) { at = target; target = null; speed = 0; arrived = performance.now(); }
+    if (Math.abs(at - target) < 0.0015) { at = target; target = null; arrived = performance.now(); }
     scrollToStop(at);
     return at;
   }
@@ -42,37 +34,45 @@ export function createTravel({ last, where, scrollToStop, calm, held }) {
       if (target !== null || touch) return;
       if (held()) { settle(); return; }
       const now = where();
-      if (Math.abs(now - Math.round(now)) > 0.004) go(Math.round(now));
+      if (now > 0.003 && now < 0.997) go(Math.round(now));
     }, 160);
   }
 
   addEventListener("wheel", (e) => {
-    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    e.preventDefault();
+    if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const now = performance.now(), fresh = now - lastWheel > 160;
     lastWheel = now;
-    if (fresh || (target === null && now - arrived > 260 && Math.abs(e.deltaY) > 30)) step(Math.sign(e.deltaY));
+    if (fresh || (target === null && now - arrived > 260 && Math.abs(e.deltaY) > 30)) mine = false;
+    if (mine) { e.preventDefault(); return; }
+    const k = jump(e.deltaY);
+    if (k === null) return;
+    e.preventDefault();
+    mine = true;
+    go(k);
   }, { passive: false });
 
   addEventListener("keydown", (e) => {
-    const dir = e.key === " " && e.shiftKey ? -1 : KEYS[e.key];
-    if (!dir || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const down = DOWN.includes(e.key) && !e.shiftKey, up = UP.includes(e.key) || (e.key === " " && e.shiftKey);
+    const k = down || up ? jump(down ? 1 : -1) : null;
+    if (k === null) return;
     e.preventDefault();
-    if (!e.repeat || target === null) step(dir);
+    if (!e.repeat) go(k);
   });
 
-  addEventListener("touchstart", (e) => { touch = e.touches.length === 1 ? { y: e.touches[0].clientY, done: false } : null; }, { passive: true });
+  addEventListener("touchstart", (e) => { touch = e.touches.length === 1 ? { y: e.touches[0].clientY, to: undefined } : null; }, { passive: true });
   addEventListener("touchmove", (e) => {
     if (!touch || e.touches.length > 1) return;
     const dy = touch.y - e.touches[0].clientY;
-    if (dy < 0 && target === null && where() < 0.02) return;
+    if (touch.to === undefined && dy) touch.to = jump(dy);
+    if (touch.to == null) return;
     if (e.cancelable) e.preventDefault();
-    if (!touch.done && Math.abs(dy) > 24) { touch.done = true; step(Math.sign(dy)); }
+    if (!touch.gone && Math.abs(dy) > 20) { touch.gone = true; go(touch.to); }
   }, { passive: false });
   const lift = () => { touch = null; settle(); };
   addEventListener("touchend", lift);
   addEventListener("touchcancel", lift);
   addEventListener("scroll", settle, { passive: true });
 
-  return { update, settle, stop() { target = null; } };
+  return { update, stop() { target = null; } };
 }

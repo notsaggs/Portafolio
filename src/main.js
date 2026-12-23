@@ -126,7 +126,7 @@ function start() {
   });
 
   const travel = createTravel({
-    last: STOPS.length - 1, where, calm, held: bar.held,
+    where, calm, held: bar.held,
     scrollToStop(at) { const i = Math.min(Math.floor(at), anchors.length - 2); scrollTo({ top: lerp(anchors[i], anchors[i + 1], at - i), behavior: "instant" }); }
   });
 
@@ -198,7 +198,6 @@ function start() {
   let s = 0, lastX = null, shownAt = 0, time = 0, pace = 0;
   const clock = new THREE.Timer();
 
-  // objects open as they arrive and stay open until they are off screen
   const presence = (d) => 1 - (d > 0 ? smooth(d, 0.66, 0.86) : smooth(-d, 0.2, 0.46));
   function act(dt, still) {
     const jumping = placeCat(s);

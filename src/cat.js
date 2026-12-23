@@ -142,7 +142,6 @@ export function createCat() {
 
   const paws = [frontL, frontR, backL, backR].map((l) => l.userData.paw);
   const belly = [-0.05, 0.4, 0.8, 1.12].map((x) => [hips, x]), under = Array.from({ length: 8 }, () => [new THREE.Vector3(), 0]);
-  // what he is leaning on: the four paws, and the belly when he lies down
   function contacts() {
     root.updateMatrixWorld();
     paws.forEach((p, i) => { p.getWorldPosition(under[i][0]).y -= 0.16; under[i][1] = 0.13; });
