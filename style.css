@@ -1,0 +1,64 @@
+@font-face { font-family: "Archivo"; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+
+:root { --night: #2a1a2e; --edge: clamp(20px, 4.6vw, 76px); }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: #2340e0; }
+body { margin: 0; color: var(--night); font: 500 1.0625rem/1.5 "Archivo", system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-weight: 900; line-height: 0.95; letter-spacing: -0.025em; text-wrap: balance; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+
+#desk { display: none; }
+.hello { padding: 10vh var(--edge) 9vh; color: #fff; }
+h1 { font-size: clamp(3.6rem, 14vw, 7rem); }
+.intro { margin-top: 18px; font-size: clamp(1.5rem, 2.6vw, 3.1rem); font-weight: 800; font-stretch: 88%; line-height: 1.06; letter-spacing: -0.015em; max-width: 18em; text-wrap: balance; }
+.more { font-size: 1.125rem; }
+
+main > section:not(.hello) { background: var(--sky); padding: 9vh var(--edge); }
+.copy { color: var(--ink); max-width: 600px; }
+h2 { font-size: clamp(2.7rem, min(5.7vw, 10.5vh), 6.4rem); font-stretch: 82%; line-height: 0.88; }
+.copy img { display: block; width: 100%; height: auto; margin-top: 20px; }
+.lead { margin-top: 0.75em; font-size: clamp(1.25rem, min(1.75vw, 3.2vh), 2rem); font-weight: 750; line-height: 1.16; letter-spacing: -0.01em; max-width: 21em; text-wrap: balance; }
+.lead + p { margin-top: 0.8em; font-size: clamp(1rem, min(1.18vw, 2.1vh), 1.3rem); max-width: 34em; text-wrap: pretty; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 1.4em; font-size: clamp(1rem, min(1.18vw, 2.1vh), 1.3rem); font-weight: 700; }
+.links a { padding: 0.55em 0; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+.links a:hover { text-decoration-thickness: 4px; }
+.links .button { background: var(--ink); color: var(--sky); padding: 0.68em 1.15em 0.74em; text-decoration: none; transition: scale 0.18s cubic-bezier(0.3, 1.7, 0.6, 1); }
+.links .button:hover { scale: 1.05; }
+.links .button:active { scale: 0.97; }
+.links :focus-visible { outline-color: var(--ink); }
+
+.jump { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 16px var(--edge); font-weight: 700; color: #fff; background: #2340e0; }
+.three .jump { position: fixed; z-index: 3; inset: 0 0 auto; }
+.three .jump:not(:focus-within) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+.three #desk { display: block; position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; }
+.three main { position: relative; pointer-events: none; }
+.three main > section:not(.hello) { height: 180vh; padding: 0; background: none; }
+.three main > section:last-child { height: 100vh; height: 100lvh; }
+.three .hello { height: 170vh; padding: 0 var(--edge); }
+.three .first { height: 100vh; height: 100svh; display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; padding-bottom: clamp(24px, 5.5vh, 56px); }
+.three h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.three .intro { margin-top: 0; }
+.three .copy { position: fixed; top: min(9.5vh, 100px); left: var(--edge); width: 43vw; max-width: 720px; opacity: 0; will-change: transform, opacity; }
+.three .copy h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.three .lead { margin-top: 0; font-size: clamp(1.5rem, min(2.7vw, 5vh), 3.2rem); font-weight: 850; font-stretch: 88%; line-height: 1.04; letter-spacing: -0.018em; max-width: 15em; }
+.three .copy img { display: none; }
+
+@media (max-aspect-ratio: 1/1) {
+  .three .first { flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 8px; }
+  .three .copy { top: min(5vh, 44px); width: auto; right: var(--edge); }
+  h2 { font-size: clamp(2.5rem, min(12.4vw, 7vh), 6rem); }
+  .lead { margin-top: 0.6em; font-size: clamp(1.125rem, min(5vw, 2.7vh), 2rem); }
+  .lead + p, .links { font-size: clamp(0.9375rem, min(4vw, 1.95vh), 1.4rem); line-height: 1.4; }
+  .lead + p { margin-top: 0.6em; }
+  .links { margin-top: 0.9em; }
+}
+@media (max-height: 700px) and (min-aspect-ratio: 1/1) {
+  .three .copy { top: 5vh; }
+  .lead { font-size: 1.125rem; }
+  .lead + p, .links { font-size: 0.9375rem; }
+  .links { margin-top: 1em; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .links .button { transition: none; } }
